@@ -1,0 +1,12 @@
+{
+  "round_id": "R",
+  "cue_id": "A",
+  "first": ["请", "翻页"],
+  "stop_id": "pause",
+  "practice": ["试", "一句"],
+  "resume_id": "resume",
+  "second": ["请", "翻页"],
+  "window": [0, 6],
+  "expected": {"ranges": [[0, 2], [4, 6]], "phrases": ["请翻页", "请翻页"], "practice_gap": [2, 4]},
+  "downstream_expected": {"ranges": [[0, 2], [4, 6]], "phrases": ["请翻页", "请翻页"], "delivery_ids": [1, 2]}
+}

@@ -1,0 +1,7 @@
+{
+  "sheet_id": "S",
+  "cues": [
+    {"cue_id": "A", "text": "请翻页"},
+    {"cue_id": "B", "text": "读下一节"}
+  ]
+}
