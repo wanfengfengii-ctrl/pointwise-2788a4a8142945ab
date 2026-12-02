@@ -21,6 +21,11 @@ CREATE TABLE IF NOT EXISTS close_attempts (
     round_id TEXT NOT NULL, close_id TEXT NOT NULL, result TEXT NOT NULL,
     PRIMARY KEY (round_id, close_id)
 );
+CREATE TABLE IF NOT EXISTS takeovers (
+    round_id TEXT PRIMARY KEY, takeover_id TEXT NOT NULL,
+    from_desk TEXT NOT NULL, to_desk TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('pending', 'completed')), result TEXT
+);
 '''
 
 

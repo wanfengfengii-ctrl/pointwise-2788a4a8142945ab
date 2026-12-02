@@ -11,6 +11,14 @@ class Problem(Exception):
         return {'error': self.code, 'message': str(self)}
 
 
+class Reply:
+    """A successful route result that must be sent with a non-200 HTTP status."""
+
+    def __init__(self, status, payload):
+        self.status = status
+        self.payload = payload
+
+
 def require_id(value, name):
     if not isinstance(value, str) or not value.strip():
         raise Problem(400, 'invalid_input', f'{name} must be nonempty text')

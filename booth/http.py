@@ -6,11 +6,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from booth.boundaries import read_boundaries
 from booth.control import apply_cut, read_cut_result
+from booth.desks import record_desk_delivery, record_desk_takeover
 from booth.samples import read_raw_range
 from booth.store import booth_transaction, initialize_booth_store
 from booth.takes import accept_take, finish_interrupted_takes, read_take
 from programme.cues import claim_cue
-from programme.positions import Problem
+from programme.positions import Problem, Reply
 from programme.rounds import open_round, read_round, seal_round
 from programme.sheets import load_sheet
 from release.dispatch import offer_period, read_dispatch, read_release_inventory
@@ -45,7 +46,10 @@ class JsonHandler(BaseHTTPRequestHandler):
         except Problem as exc:
             status, payload = exc.status, exc.body()
         else:
-            status = 200
+            if isinstance(payload, Reply):
+                status, payload = payload.status, payload.payload
+            else:
+                status = 200
         try:
             self.send_payload(status, payload)
         except (BrokenPipeError, ConnectionResetError):
@@ -83,7 +87,6 @@ def _round_boundaries(db, round_id):
 class BoothHandler(JsonHandler):
     routes = {
         '/load': (load_sheet, ('sheet_id', 'cues'), True),
-        '/open': (open_round, ('round_id', 'sheet_id'), True),
         '/round': (read_round, ('round_id',), False),
         '/cue': (claim_cue, ('round_id', 'cue_id'), True),
         '/take': (read_take, ('round_id', 'take_id'), False),
@@ -95,6 +98,8 @@ class BoothHandler(JsonHandler):
         '/source': (read_dispatch, ('round_id', 'occurrence_id'), False),
         '/inventory': (read_release_inventory, ('round_id',), False),
         '/seal': (seal_round, ('round_id', 'revision', 'close_id'), True),
+        '/desk-claim': (record_desk_delivery, ('round_id', 'desk_id', 'claim_id', 'occurrence_id'), True),
+        '/desk-takeover': (record_desk_takeover, ('round_id', 'takeover_id', 'from_desk', 'to_desk'), True),
     }
 
     def route(self, path, body):
@@ -102,6 +107,10 @@ class BoothHandler(JsonHandler):
             args = fields(body, 'round_id', 'cue_id', 'samples')
             with self.server.capture_lock:
                 return asdict(accept_take(self.server.db_path, *args, after_frame=self.server.after_frame))
+        if path == '/open':
+            args = fields(body, 'round_id', 'sheet_id')
+            with booth_transaction(self.server.db_path, write=True) as db:
+                return asdict(open_round(db, *args, initial_desk=body.get('initial_desk')))
         route = self.routes.get(path)
         if route is None:
             raise Problem(404, 'unknown_route', 'no such booth route')

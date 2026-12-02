@@ -31,6 +31,8 @@ class RelayHandler(JsonHandler):
 
 
 class StudioTests(unittest.TestCase):
+    desk_id = None
+
     def setUp(self):
         run = TemporaryDirectory()
         self.addCleanup(run.cleanup)
@@ -54,7 +56,9 @@ class StudioTests(unittest.TestCase):
         relay.before = {}
         relay.drop_after = set()
         self.relay = self.launch(relay)
-        self.listener = self.launch(serve_listening(self.listening_path, 0, self.relay.server_port))
+        self.listener = self.launch(
+            serve_listening(self.listening_path, 0, self.relay.server_port, desk_id=self.desk_id)
+        )
 
     def stop_services(self):
         while self.services:

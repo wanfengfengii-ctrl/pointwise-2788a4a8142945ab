@@ -11,6 +11,7 @@ from listening.intake import parse_fragment, receive_fragment
 from listening.receipts import list_deliveries
 from listening.sequence import next_ready_fragment
 from listening.store import initialize_listening_store, listening_transaction
+from listening.takeover import request_takeover
 from programme.positions import Problem, require_id
 
 
@@ -59,9 +60,14 @@ class ListeningHandler(JsonHandler):
         if path == '/receive':
             return self.receive(*fields(body, 'round_id', 'fragment'))
         if path == '/claim':
-            return claim_next(db_path, *fields(body, 'round_id', 'claim_id'), self.booth_call)
+            return claim_next(db_path, *fields(body, 'round_id', 'claim_id'), self.booth_call, self.server.desk_id)
         if path == '/close':
-            return close_round(db_path, *fields(body, 'round_id', 'close_id'), self.booth_call)
+            return close_round(db_path, *fields(body, 'round_id', 'close_id'), self.booth_call, self.server.desk_id)
+        if path == '/takeover':
+            return request_takeover(
+                db_path, *fields(body, 'round_id', 'takeover_id', 'from_desk', 'to_desk'),
+                self.booth_call, self.server.desk_id,
+            )
         with listening_transaction(db_path) as db:
             if path == '/reclaim':
                 return reclaim_delivery(db, *fields(body, 'round_id', 'delivery_id'))
@@ -76,11 +82,12 @@ class ListeningHandler(JsonHandler):
         raise Problem(404, 'unknown_route', 'no such listening route')
 
 
-def serve_listening(db_path, port, booth_port):
+def serve_listening(db_path, port, booth_port, desk_id=None):
     initialize_listening_store(db_path)
     server = LocalServer(port, ListeningHandler)
     server.db_path = db_path
     server.booth_port = booth_port
+    server.desk_id = desk_id
     return server
 
 
@@ -89,8 +96,9 @@ def main():
     parser.add_argument('--db', required=True)
     parser.add_argument('--port', required=True, type=int)
     parser.add_argument('--booth-port', required=True, type=int)
+    parser.add_argument('--desk-id')
     options = parser.parse_args()
-    with serve_listening(options.db, options.port, options.booth_port) as server:
+    with serve_listening(options.db, options.port, options.booth_port, desk_id=options.desk_id) as server:
         server.serve_forever()
 
 

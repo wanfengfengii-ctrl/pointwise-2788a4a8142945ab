@@ -25,8 +25,10 @@ class TakeoverFixture(StudioTests):
         with closing(connect(self.listening_path)) as live, closing(connect(self.standby_path)) as backup:
             live.backup(backup)
 
-    def start_standby(self, factory=serve_listening):
-        return self.launch(factory(self.standby_path, 0, self.relay.server_port))
+    def start_standby(self, factory=serve_listening, desk_id=None):
+        if desk_id is None:
+            return self.launch(factory(self.standby_path, 0, self.relay.server_port))
+        return self.launch(factory(self.standby_path, 0, self.relay.server_port, desk_id=desk_id))
 
     def relay_for(self, server):
         relay = LocalServer(0, RelayHandler)

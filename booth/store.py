@@ -41,6 +41,19 @@ CREATE TABLE IF NOT EXISTS fragments (
     PRIMARY KEY (round_id, occurrence_id), UNIQUE (round_id, start),
     FOREIGN KEY (round_id, take_id) REFERENCES takes(round_id, take_id)
 );
+CREATE TABLE IF NOT EXISTS desk_rounds (
+    round_id TEXT PRIMARY KEY REFERENCES rounds(round_id),
+    initial_desk TEXT NOT NULL, active_desk TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS desk_deliveries (
+    round_id TEXT NOT NULL, delivery_id INTEGER NOT NULL, claim_id TEXT NOT NULL,
+    occurrence_id TEXT NOT NULL, receipt TEXT NOT NULL, desk_id TEXT NOT NULL,
+    PRIMARY KEY (round_id, delivery_id), UNIQUE (round_id, claim_id)
+);
+CREATE TABLE IF NOT EXISTS desk_takeovers (
+    round_id TEXT PRIMARY KEY, takeover_id TEXT NOT NULL,
+    from_desk TEXT NOT NULL, to_desk TEXT NOT NULL
+);
 '''
 
 

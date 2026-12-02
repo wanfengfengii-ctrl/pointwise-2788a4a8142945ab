@@ -25,6 +25,15 @@ def record_delivery(db, round_id, claim_id, fragment):
     return receipt
 
 
+def store_receipt(db, receipt):
+    db.execute(
+        'INSERT INTO deliveries VALUES (?, ?, ?, ?, ?)',
+        (receipt.round_id, receipt.delivery_id, receipt.fragment['source']['occurrence_id'],
+         receipt.claim_id, json.dumps(receipt.payload())),
+    )
+    return receipt
+
+
 def receipt_for_claim(db, round_id, claim_id):
     row = db.execute(
         'SELECT receipt FROM deliveries WHERE round_id = ? AND claim_id = ?', (round_id, claim_id)

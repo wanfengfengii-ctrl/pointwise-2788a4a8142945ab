@@ -2,7 +2,7 @@ from dataclasses import asdict
 
 from programme.cues import last_open_cue
 from programme.positions import Problem, require_id, require_integer
-from programme.rounds import advance_round_revision, read_round, require_active
+from programme.rounds import advance_round_revision, read_desk_state, read_round, require_active
 from release.coverage import first_unsettled_range, read_capture_coverage
 from release.eligibility import classify_capture_period
 from release.fragments import find_fragments, freeze_fragment
@@ -65,4 +65,5 @@ def read_release_inventory(db, round_id):
         'recording': recording is not None,
         'ranges': coverage.ranges,
         'first_unsettled': first_unsettled_range(coverage),
+        'desks': read_desk_state(db, round_id),
     }

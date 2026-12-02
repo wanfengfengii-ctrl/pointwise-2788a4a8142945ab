@@ -3,7 +3,8 @@ import json
 from closing.books import book_for_round, save_book
 from closing.readiness import check_close_readiness
 from listening.store import listening_transaction
-from programme.positions import Problem, require_id
+from listening.takeover import desk_gate, pending_takeover, read_takeover
+from programme.positions import Problem, Reply, require_id
 
 
 def _read_attempt(db, round_id, close_id):
@@ -32,7 +33,7 @@ def _remember(db, round_id, close_id, **outcome):
     return result
 
 
-def close_round(path, round_id, close_id, booth_call):
+def close_round(path, round_id, close_id, booth_call, desk_id=None):
     require_id(round_id, 'round_id')
     require_id(close_id, 'close_id')
     with listening_transaction(path, write=True) as db:
@@ -42,7 +43,22 @@ def close_round(path, round_id, close_id, booth_call):
         book = book_for_round(db, round_id)
         if book is not None:
             return _remember(db, round_id, close_id, status='closed', book_id=book.book_id)
-        inventory = booth_call('/inventory', round_id=round_id)
+        record = read_takeover(db, round_id)
+        try:
+            inventory = booth_call('/inventory', round_id=round_id)
+        except Problem as exc:
+            if exc.status == 503 and pending_takeover(record, desk_id):
+                pending = _remember(db, round_id, close_id, status='pending',
+                                    differences=[{'reason': 'takeover_unverified'}])
+                return Reply(202, pending)
+            raise
+        gate = desk_gate(inventory, record, desk_id)
+        if gate == 'retired':
+            raise Problem(409, 'desk_retired', 'this desk is not the active desk for the round')
+        if gate == 'pending':
+            pending = _remember(db, round_id, close_id, status='pending',
+                                differences=[{'reason': 'takeover_unverified'}])
+            return Reply(202, pending)
         readiness = check_close_readiness(db, round_id, inventory)
         if not readiness.ready:
             return _remember(db, round_id, close_id, status='pending', differences=readiness.differences)

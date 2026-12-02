@@ -21,15 +21,36 @@ def read_round(db, round_id):
     return RoundState(**dict(row))
 
 
-def open_round(db, round_id, sheet_id):
+def open_round(db, round_id, sheet_id, initial_desk=None):
     require_id(round_id, 'round_id')
+    if initial_desk is not None:
+        require_id(initial_desk, 'initial_desk')
     sheet = read_sheet(db, sheet_id)
     row = db.execute('SELECT sheet_id FROM rounds WHERE round_id = ?', (round_id,)).fetchone()
     if row is None:
         db.execute('INSERT INTO rounds (round_id, sheet_id) VALUES (?, ?)', (round_id, sheet.sheet_id))
-    elif row['sheet_id'] != sheet.sheet_id:
-        raise Problem(409, 'round_conflict', 'round id already names a round on another sheet')
+        if initial_desk is not None:
+            db.execute(
+                'INSERT INTO desk_rounds (round_id, initial_desk, active_desk) VALUES (?, ?, ?)',
+                (round_id, initial_desk, initial_desk),
+            )
+    else:
+        if row['sheet_id'] != sheet.sheet_id:
+            raise Problem(409, 'round_conflict', 'round id already names a round on another sheet')
+        registered = read_desk_state(db, round_id)
+        current = registered['initial_desk'] if registered is not None else None
+        if current != initial_desk:
+            raise Problem(409, 'round_conflict', 'round id already names a round with another desk setting')
     return read_round(db, round_id)
+
+
+def read_desk_state(db, round_id):
+    row = db.execute(
+        'SELECT initial_desk, active_desk FROM desk_rounds WHERE round_id = ?', (round_id,)
+    ).fetchone()
+    if row is None:
+        return None
+    return {'initial_desk': row['initial_desk'], 'active_desk': row['active_desk']}
 
 
 def require_active(state):
